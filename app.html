@@ -1145,7 +1145,10 @@ async function renderStandardRoundRobinLink(m){
  const host=el('standardRoundRobin');host.replaceChildren();host.classList.remove('rr-shared-open');host.classList.add('hidden');
  if(!window.StandardNassauRoundRobinGroup?.metadata(m)||historicalReturnPage)return;
  host.classList.remove('hidden');
- const button=document.createElement('button');button.type='button';button.textContent='Round Robin shared scorecard';host.append(button);
+ const button=document.createElement('button');button.type='button';button.textContent='‹ Shared Scorecard';button.style.width='100%';host.append(button);
+ const pairNav=document.createElement('div');pairNav.className='rr-nav';pairNav.style.flexWrap='nowrap';host.append(pairNav);
+ try{const navigationGroup=await StandardNassauRoundRobinGroup.load(db,m);if(match?.id!==m.id)return;for(const pair of navigationGroup.matches){const tab=document.createElement('button');tab.type='button';tab.className=pair.id===m.id?'':'secondary';tab.style.minWidth='0';tab.style.padding='8px 3px';tab.style.fontSize='12px';tab.textContent=pair.players.map(p=>p.name.trim().split(/\s+/).map(n=>n[0]).join('')).join(' / ');tab.setAttribute('aria-current',pair.id===m.id?'page':'false');tab.onclick=()=>{if(pair.id!==m.id)openMatch(pair.id);};pairNav.append(tab);}}catch(e){pairNav.textContent='Matchup navigation unavailable: '+e.message;}
+
  button.onclick=async()=>{button.disabled=true;try{
   const group=await StandardNassauRoundRobinGroup.load(db,m);
   if(!group.matches.some(x=>x.status==='completed')){
