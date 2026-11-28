@@ -620,6 +620,7 @@ header.td-vegas-header img{display:block;width:100%;height:auto;max-width:100%;o
  #app>.match-tabs{margin-bottom:2px!important}
  #setupPage>.card:first-child{margin-top:3px!important}
 }
+ #standardRoundRobin.rr-shared-open ~ * {display:none !important;}
 </style>
 <script defer src="./scotch.js"></script><script defer src="./round-robin-standard-plan.js"></script><script defer src="./round-robin-standard-scores.js"></script><script defer src="./round-robin-standard-group.js"></script><script defer src="./round-robin-nassau.js"></script><script defer src="./round-robin-presses.js"></script><script defer src="./round-robin-adapter.js"></script><script defer src="./round-robin-press-store.js"></script><script defer src="./round-robin-press-controls.js"></script></head><body><header class="td-vegas-header"><img src="./assets/45B2B4CF-7E6F-4271-A2FD-73CF5C11B3AD.png" alt="Tarheel Degens — Always Bet on Yourself. Vegas-inspired golf and gambling banner" width="1536" height="512" fetchpriority="high"></header><main>
 <div id="message" class="status">Loading…</div>
@@ -1139,7 +1140,7 @@ function standardRoundRobinLinked(){return match?.game_type==='nassau'&&!!window
 const standardScoreObserver=new MutationObserver(()=>{const linked=standardRoundRobinLinked();if(linked)el('scoreRows').querySelectorAll('input[data-hole]').forEach(input=>{input.readOnly=true;});});
 standardScoreObserver.observe(el('scoreRows'),{childList:true,subtree:true});
 async function renderStandardRoundRobinLink(m){
- const host=el('standardRoundRobin');host.replaceChildren();host.classList.add('hidden');
+ const host=el('standardRoundRobin');host.replaceChildren();host.classList.remove('rr-shared-open');host.classList.add('hidden');
  if(!window.StandardNassauRoundRobinGroup?.metadata(m)||historicalReturnPage)return;
  host.classList.remove('hidden');
  const button=document.createElement('button');button.type='button';button.textContent='Round Robin shared scorecard';host.append(button);
@@ -1159,7 +1160,7 @@ async function renderStandardRoundRobinLink(m){
    }
   }
   if(match?.id!==m.id)return;
-  const panel=document.createElement('div');panel.className='card';host.replaceChildren(panel);
+  const panel=document.createElement('div');panel.className='card';host.replaceChildren(panel);host.classList.add('rr-shared-open');
   let nine=1,busy=false;const drafts=Object.fromEntries(Object.entries(group.holes).map(([h,values])=>[h,Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v.value]))]));
   const dirty=new Set(Object.keys(group.holes).filter(h=>Object.values(group.holes[h]).some(v=>!v.consistent)).map(Number));
   const status=document.createElement('p');status.className='muted';
@@ -1169,13 +1170,13 @@ async function renderStandardRoundRobinLink(m){
   const locked=group.matches.some(x=>x.status==='completed');
   function action(label,fn){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=fn;nav.append(b);}
   async function saveHole(h){if(busy||locked||!group.players.every(p=>Number.isInteger(Number(drafts[h][p.key]))&&Number(drafts[h][p.key])>=1&&Number(drafts[h][p.key])<=30))return;
-   busy=true;panel.querySelectorAll('input,button').forEach(x=>x.disabled=true);
+   busy=true;panel.querySelectorAll('button').forEach(x=>x.disabled=true);
    try{const result=await StandardNassauRoundRobinScores.save(group.matches,Object.fromEntries(group.players.map(p=>[p.key,Number(drafts[h][p.key])])),h,db,user.id);
    if(result.ok)dirty.delete(h);status.textContent=result.ok?'Hole '+h+' saved.':'Hole '+h+' incomplete: '+result.confirmed.length+'/6 confirmed. Retry before continuing.';
-   }catch(e){status.textContent=e.message;}finally{busy=false;panel.querySelectorAll('input,button').forEach(x=>x.disabled=locked&&x.tagName==='INPUT');}
+   }catch(e){status.textContent=e.message;}finally{busy=false;panel.querySelectorAll('button').forEach(x=>x.disabled=false);if(dirty.size){const next=[...dirty].find(k=>k!==h&&group.players.every(p=>Number.isInteger(Number(drafts[k][p.key]))&&Number(drafts[k][p.key])>=1&&Number(drafts[k][p.key])<=30));if(next!==undefined&& !dirty.has(h))saveHole(next);}}
   }
   function render(){table.replaceChildren();const header=table.insertRow();for(const name of ['Hole',...group.players.map(p=>p.name)]){const cell=document.createElement('th');cell.textContent=name;header.append(cell);}
-   for(let h=nine;h<nine+9;h++){const row=table.insertRow();row.insertCell().textContent=h;for(const p of group.players){const input=document.createElement('input');input.type='number';input.min=1;input.max=30;input.inputMode='numeric';input.value=drafts[h][p.key];input.disabled=locked;input.setAttribute('aria-label',p.name+' hole '+h);row.insertCell().append(input);input.onchange=()=>{drafts[h][p.key]=input.value;dirty.add(h);if(group.players.every(p=>drafts[h][p.key]!==''))saveHole(h);};}}
+   for(let h=nine;h<nine+9;h++){const row=table.insertRow();row.insertCell().textContent=h;for(const p of group.players){const input=document.createElement('input');input.type='number';input.min=1;input.max=30;input.inputMode='numeric';input.value=drafts[h][p.key];input.disabled=locked;input.setAttribute('aria-label',p.name+' hole '+h);row.insertCell().append(input);input.oninput=()=>{drafts[h][p.key]=input.value;dirty.add(h);if(/^[1-9]$/.test(input.value)){const inputs=[...table.querySelectorAll('input')];const next=inputs[inputs.indexOf(input)+1];if(next){next.focus();next.select();}}};input.onchange=()=>{drafts[h][p.key]=input.value;dirty.add(h);if(group.players.every(p=>drafts[h][p.key]!==''))saveHole(h);};input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const inputs=[...table.querySelectorAll('input')];const next=inputs[inputs.indexOf(input)+1];if(next){next.focus();next.select();}else input.blur();}};}}
   }
   action('Front 9',()=>{nine=1;render();});action('Back 9',()=>{nine=10;render();});
   action('Retry unsaved holes',async()=>{for(const h of [...dirty])await saveHole(h);});
